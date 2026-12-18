@@ -1,0 +1,34 @@
+#BSUB -J poisson_omp
+#BSUB -n 1
+#BSUB -W 00:30
+#BSUB -o results.%J.out
+#BSUB -e results.%J.err
+#BSUB -R "affinity[core(20)]"
+
+# POWER8 - SMT8: без OMP_PLACES=cores несколько нитей попадают
+# на аппаратные потоки одного физического ядра.
+export OMP_PLACES=cores
+export OMP_PROC_BIND=spread
+
+DELTA=1e-8
+REP=3    # повторов на каждую конфигурацию, берем минимальное время
+
+run() { # $1 = binary, $2 = threads, $3 = M, $4 = N
+  for k in $(seq $REP); do OMP_NUM_THREADS=$2 ./$1 $3 $4 $DELTA; done
+}
+
+echo "== sequential, сгущающиеся сетки =="
+for n in 20 40 80; do run poisson_seq 1 $n $n; done
+./poisson_seq 80 80 $DELTA solution_80.txt > /dev/null
+
+echo "== OpenMP, 80x80 =="
+for t in 1 4 16; do run poisson_omp $t 80 80; done
+
+echo "== sequential, большие сетки (таблица 1 из задания) =="
+run poisson_seq 1 400 600
+run poisson_seq 1 800 1200
+./poisson_seq 800 1200 $DELTA solution_800x1200.txt > /dev/null
+echo "== OpenMP, 400x600 =="
+for t in 1 2 4 8 16; do run poisson_omp $t 400 600; done
+echo "== OpenMP, 800x1200 =="
+for t in 1 4 8 16 32; do run poisson_omp $t 800 1200; done
