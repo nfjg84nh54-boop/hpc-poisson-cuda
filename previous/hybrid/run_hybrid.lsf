@@ -1,0 +1,51 @@
+#!/bin/bash
+#BSUB -J task5_hybrid
+#BSUB -q short
+#BSUB -n 4
+#BSUB -R "span[hosts=1] affinity[core(4)]"
+#BSUB -W 00:15
+#BSUB -o hybrid.%J.out
+#BSUB -e hybrid.%J.err
+
+set -e
+export LC_ALL=C
+source /polusfs/setenv/setup.SMPI
+export OMPI_CXX=g++
+export OMP_DYNAMIC=false OMP_PLACES=threads OMP_PROC_BIND=spread
+
+date
+mpiexec --version
+mpicxx -show
+g++ --version
+lscpu | head -20
+echo "LSB_MCPU_HOSTS=${LSB_MCPU_HOSTS:-}"
+make -B
+
+run_hybrid() {
+    local ranks=$1 threads=$2 output
+    shift 2
+    output=$(OMP_NUM_THREADS=$threads mpiexec -np "$ranks" --map-by slot:PE=4 \
+        --bind-to core --report-bindings ./poisson_hybrid "$@")
+    printf '%s\n' "$output"
+    if ! printf '%s\n' "$output" | grep -Eq "^hybrid M=$1 N=$2 ranks=$ranks threads=$threads "; then
+        echo "Hybrid run did not complete the requested configuration" >&2
+        return 1
+    fi
+}
+
+for k in 1 2 3; do
+    ./poisson_seq 80 80 1e-8
+    for p in 1 2; do run_hybrid "$p" 4 80 80 1e-8; done
+done
+./poisson_seq 80 80 1e-8 check_seq_80.txt > /dev/null
+for p in 1 2; do run_hybrid "$p" 4 80 80 1e-8 "check_hybrid_${p}x4_80.txt" > /dev/null; done
+
+for k in 1 2 3; do
+    for t in 1 2 4 8; do run_hybrid 2 "$t" 400 600 1e-8; done
+    for t in 1 2 4 8; do run_hybrid 4 "$t" 800 1200 1e-8; done
+done
+for k in 1 2 3; do
+    ./poisson_seq 400 600 1e-8
+    ./poisson_seq 800 1200 1e-8
+done
+run_hybrid 4 8 800 1200 1e-8 solution_hybrid_800x1200.txt > /dev/null

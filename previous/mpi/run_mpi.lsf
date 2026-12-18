@@ -1,0 +1,54 @@
+#!/bin/bash
+#BSUB -J task5_mpi
+#BSUB -q short
+#BSUB -n 32
+#BSUB -R "span[ptile=16] affinity[core(1)]"
+#BSUB -W 00:15
+#BSUB -o mpi.%J.out
+#BSUB -e mpi.%J.err
+
+set -e
+export LC_ALL=C
+source /polusfs/setenv/setup.SMPI
+export OMPI_CXX=g++
+date
+mpiexec --version
+mpicxx -show
+g++ --version
+lscpu | head -20
+echo "LSB_MCPU_HOSTS=${LSB_MCPU_HOSTS:-}"
+echo "LSB_HOSTS=${LSB_HOSTS:-}"
+make -B
+
+run_seq() {
+    for k in 1 2 3; do
+        ./poisson_seq "$1" "$2" 1e-8
+    done
+}
+run_mpi() {
+    local ranks=$1
+    shift
+    local output
+    output=$(mpiexec -np "$ranks" --map-by slot --bind-to core ./poisson_mpi "$@")
+    printf '%s\n' "$output"
+    if ! printf '%s\n' "$output" | grep -Eq "^mpi M=$1 N=$2 ranks=$ranks "; then
+        echo "MPI did not complete the requested configuration" >&2
+        return 1
+    fi
+}
+bench_mpi() {
+    for k in 1 2 3; do
+        run_mpi "$1" "$2" "$3" 1e-8
+    done
+}
+
+for n in 20 40 80; do run_seq "$n" "$n"; done
+for p in 1 2 4; do bench_mpi "$p" 80 80; done
+for p in 2 4 8 16; do bench_mpi "$p" 400 600; done
+for p in 4 8 16 32; do bench_mpi "$p" 800 1200; done
+run_seq 400 600
+run_seq 800 1200
+
+./poisson_seq 80 80 1e-8 check_seq_80.txt > /dev/null
+for p in 1 2 4; do run_mpi "$p" 80 80 1e-8 "check_mpi_${p}_80.txt" > /dev/null; done
+run_mpi 32 800 1200 1e-8 solution_mpi_800x1200.txt > /dev/null
