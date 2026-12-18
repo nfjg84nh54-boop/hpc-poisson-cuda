@@ -1,0 +1,40 @@
+#!/bin/bash
+#BSUB -J poisson_cpu
+#BSUB -q short
+#BSUB -n 20
+#BSUB -R "span[hosts=1] affinity[core(1)]"
+#BSUB -W 00:14
+#BSUB -o cpu.%J.out
+#BSUB -e cpu.%J.err
+
+set -eo pipefail
+export LC_ALL=C
+source /polusfs/setenv/setup.SMPI
+export OMPI_CC=gcc OMPI_CXX=g++
+export OMP_PLACES=threads OMP_PROC_BIND=spread OMP_DYNAMIC=false
+make cpu
+hostname
+date
+g++ --version
+mpiexec --version
+lscpu | head -20
+
+run_cpu() {
+    local m=$1 n=$2 steps=$3
+    local args=("$m" "$n" 1e-8 "$steps")
+    local seq=() omp=() mpi=() hybrid=()
+    if [ "$steps" = 0 ]; then
+        seq=("check_${m}_${n}_seq.txt")
+        omp=("check_${m}_${n}_omp.txt")
+        mpi=("check_${m}_${n}_mpi.txt")
+        hybrid=("check_${m}_${n}_hybrid.txt")
+    fi
+    if [ "$steps" = 0 ]; then ./poisson_seq "${args[@]}" "${seq[@]}"; fi
+    OMP_PLACES=cores OMP_NUM_THREADS=20 ./poisson_omp "${args[@]}" "${omp[@]}"
+    OMP_NUM_THREADS=1 mpiexec -np 20 --map-by core --bind-to core ./poisson_mpi "${args[@]}" "${mpi[@]}"
+    OMP_NUM_THREADS=8 mpiexec -np 20 --map-by core --bind-to core ./poisson_hybrid "${args[@]}" "${hybrid[@]}"
+}
+run_cpu 80 80 0
+run_cpu 128 96 0
+run_cpu 16384 16384 24
+date

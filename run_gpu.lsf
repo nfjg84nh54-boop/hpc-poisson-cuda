@@ -1,0 +1,26 @@
+#!/bin/bash
+#BSUB -J poisson_cuda
+#BSUB -q short
+#BSUB -n 2
+#BSUB -gpu "num=2:mode=exclusive_process"
+#BSUB -R "span[hosts=1]"
+#BSUB -W 00:06
+#BSUB -o gpu.%J.out
+#BSUB -e gpu.%J.err
+
+set -eo pipefail
+export LC_ALL=C
+source /polusfs/setenv/setup.SMPI
+export OMPI_CC=gcc OMPI_CXX=g++
+make poisson_cuda
+hostname
+date
+nvcc --version
+nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv
+for p in 1 2; do
+    run=(mpiexec -np "$p" --map-by core --bind-to core ./poisson_cuda)
+    "${run[@]}" 80 80 1e-8 0 "check_80_80_cuda${p}.txt"
+    "${run[@]}" 128 96 1e-8 0 "check_128_96_cuda${p}.txt"
+    "${run[@]}" 16384 16384 1e-8 24
+done
+date
