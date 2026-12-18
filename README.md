@@ -6,14 +6,27 @@
 разностная схема и метод сопряжённых градиентов с диагональным
 предобуславливанием (PCG). Все сеточные функции имеют тип double.
 
+## Копия репозитория
+
+```bash
+git clone https://hpc-poisson-cuda.kryzhanovskiymax.chatgpt.site/hpc-poisson-cuda.git
+cd hpc-poisson-cuda
+git branch -a
+```
+
+[Страница проекта](https://hpc-poisson-cuda.kryzhanovskiymax.chatgpt.site/) содержит файлы для скачивания.
+Репозиторий доступен только для чтения. После скачивания `hpc-poisson-cuda.bundle`
+полную копию с ветками можно также получить командой
+`git clone hpc-poisson-cuda.bundle hpc-poisson-cuda`.
+
 ## Состав проекта
 
 - [Общий отчёт](report.docx) объединяет постановку, предыдущие этапы, проверку решений, времена, ускорение и эффективность.
 - [driver.hpp](driver.hpp) задаёт геометрию, разбиение, сбор решения, формат вывода и общие таймеры.
 - [cpu.cpp](cpu.cpp) собирается в последовательную версию без MPI и OpenMP, OpenMP, MPI и MPI + OpenMP.
 - [poisson.cu](poisson.cu) содержит CUDA-ядра и обмены MPI. Одна видеокарта соответствует одному локальному процессу.
-- [previous](previous/) содержит исходники первых двух заданий и предыдущий отчёт. Ветки [sequential](../../tree/sequential) и [mpi](../../tree/mpi) фиксируют эти этапы.
-- [results](results/) содержит строки результатов из журналов LSF и сравнения по всем узлам. В именах журналов сохранены номера заданий.
+- [previous](previous/) содержит исходники первых двух заданий и предыдущий отчёт. Ветки `sequential` и `mpi` фиксируют эти этапы.
+- [results](results/) содержит строки результатов из журналов LSF и сравнения по всем узлам. В журнале times.log сохранены номера заданий LSF. Все замеры предыдущих заданий сведены в previous.csv.
 
 ## Сборка
 
@@ -88,7 +101,7 @@ MPI, 20 процессов по 8 нитей и 1 либо 2 Tesla P100. На с
 ```bash
 python3 tools/check.py runs
 python3 tools/collect.py --directory runs runs/serial.ID1.out runs/cpu.ID2.out runs/gpu.ID3.out
-python3 tools/report.py previous/report_variant5_tasks_1-8.docx https://github.com/kryzhanovskiymax/hpc-poisson-cuda
+python3 tools/report.py previous/report_variant5_tasks_1-8.docx https://hpc-poisson-cuda.kryzhanovskiymax.chatgpt.site
 ```
 
 Проверка отклоняет неполные сетки, нечисловые значения, несовпадение
