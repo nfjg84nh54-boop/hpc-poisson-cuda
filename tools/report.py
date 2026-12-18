@@ -6,6 +6,7 @@ results/analysis.txt adds the author's discussion, one paragraph per block.
 Requires python-docx, Pillow, and Arial or DejaVu Sans with Cyrillic.
 """
 import argparse
+import csv
 import io
 import math
 from collections import defaultdict
@@ -200,29 +201,23 @@ def historical(doc):
         "числу нитей, для MPI — числу процессов, для MPI + OpenMP — их произведению. "
         "Подпись гибридного режима показывает число процессов × число нитей на процесс.")
     by_grid = defaultdict(list)
-    # Tables in the supplied report, including small-grid convergence checks.
-    for index, name, grid_col, speed_col in (
-            (1, "OpenMP", None, 3), (3, "MPI", None, 4), (5, "MPI + OMP", None, 4),
-            (2, "OpenMP", 1, 4), (4, "MPI", 1, 5), (6, "MPI + OMP", 2, 5)):
-        for tr in doc.tables[index].rows[1:]:
-            cells = [c.text.strip() for c in tr.cells]
-            if not cells[0].isdigit():
-                continue
-            x = int(cells[0])
-            grid = "80 × 80" if grid_col is None else cells[grid_col]
-            hybrid = name == "MPI + OMP"
-            p = x * int(cells[1]) if hybrid else x
-            label = f"{name}   {x}×{cells[1]}" if hybrid else f"{name}   {x}"
-            s = float(cells[speed_col])
-            by_grid[grid].append((label, s, 100 * s / p))
+    history = previous_runs()
+    baseline = {(r["series"], r["M"], r["N"]): r["time"] for r in history if r["mode"] == "seq"}
+    for r in sorted(history, key=lambda row: (row["M"], row["N"])):
+        if r["mode"] == "seq":
+            continue
+        key = (r["series"], r["M"], r["N"])
+        s = baseline[key] / r["time"]
+        grid = f'{r["M"]} × {r["N"]}'
+        by_grid[grid].append((label(r), s, 100 * s / resource_count(r)))
     caption(doc, "Рисунок 4. Сравнение по времени решения в разделах 7–9")
     chart(doc, list(by_grid.items()))
     doc.add_paragraph(
         "На сетке 800 × 1200 переход от 4 к 8 нитям на каждый из 4 процессов увеличил S "
         "с 16,15 до 20,00. Эффективность в пересчёте на нить упала со 101 до 62,5 %. "
         "При SMT аппаратные потоки делят ресурсы одного ядра. Небольшие превышения 100 % "
-        "возможны из-за разброса времени и лучшего использования кэша. На графике использованы "
-        "округлённые ускорения из таблиц.")
+        "возможны из-за разброса времени и лучшего использования кэша. Для графика взяты минимумы из трёх "
+        "запусков в приложении, включая OpenMP с одной нитью.")
 
 
 def label(r):
@@ -241,7 +236,7 @@ def resource_count(r):
 
 def description(key):
     m, n, limit, delta = key
-    task = f"шагов до остановки — {limit}" if limit else f"до сходимости при δ = {delta:g}"
+    task = f"фиксированное число шагов — {limit}" if limit else f"до сходимости при δ = {delta:g}"
     return f"{m} × {n}   ·   {task}"
 
 
@@ -249,9 +244,9 @@ def implementation(doc, checks, groups):
     heading(doc, "13. Реализация MPI + CUDA")
     doc.add_paragraph(
         "Каждому процессу MPI соответствует один GPU. Блоки сетки формируются по правилам "
-        "раздела 5. Семь массивов двойной точности хранятся на GPU. В блоке CUDA 256 нитей. "
+        "раздела 5. Семь массивов двойной точности хранятся на GPU. Основные ядра используют по 256 нитей на блок, последняя ступень редукции — 32. "
         "Соседние нити обрабатывают соседние элементы, а шаг каждой нити равен общему числу "
-        "запущенных нитей. Число блоков можно ограничить независимо от размера задачи.")
+        "запущенных нитей. Число блоков ограничено сверху значением 8192.")
     doc.add_paragraph(
         "Первое ядро отсекает ячейки, вычисляет Q и диагональ, записывает B сразу в r. "
         "Второе находит z, p и локальную сумму (z, r). На каждом шаге один проход даёт Ap и "
@@ -431,7 +426,7 @@ def details(doc, groups):
         "Время измерено по монотонным часам std::chrono::steady_clock. "
         "Указаны максимумы фаз по процессам. Завершение включает освобождение памяти, сбор "
         "статистики и MPI_Finalize. Полное время измерено на процессе 0. Максимумы могут "
-        "приходиться на разные процессы, поэтому сумма столбцов может отличаться от T.")
+        "приходиться на разные процессы. В D→H входит также чтение результата в фазе завершения. Сумма столбцов может отличаться от T.")
     for key, runs in groups.items():
         rows = [(f"{i}  {label(r)}", r) for i, r in enumerate(sorted(runs, key=config), 1)]
         for offset in range(0, len(rows), 9):
@@ -443,6 +438,34 @@ def details(doc, groups):
             keys = ("pack", "h2d", "d2h", "halo", "collective", "finish", "solve")
             table(doc, ["№  Режим", "Упак.", "H→D", "D→H", "Слои", "Суммы", "Заверш.", "t"],
                   [3.2] + [1.9] * 7, [[name] + [time_s(r[k]) for k in keys] for name, r in chunk])
+
+
+def previous_runs():
+    with Path("results/previous.csv").open(encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    for r in rows:
+        for key in ("M", "N", "ranks", "threads"):
+            r[key] = int(r[key])
+        r["time"] = min(float(r[k]) for k in ("t1", "t2", "t3"))
+    return rows
+
+
+def appendix(doc):
+    by_series = defaultdict(list)
+    for r in previous_runs():
+        by_series[r["series"]].append(r)
+    heading(doc, "Приложение. Повторные замеры на CPU")
+    doc.add_paragraph(
+        "В таблицах приведены все три замера времени решения в секундах из предыдущих серий "
+        "Polus. Номера заданий LSF — 1611872, 1632752 и 1635534. В разделах 7–9 для "
+        "сравнения использован минимум каждого ряда. В этих запусках отдельные фазы "
+        "не измерялись. Новая разбивка по фазам приведена в разделе 15.")
+    for name, rows in by_series.items():
+        caption(doc, "Серия " + name)
+        table(doc, ["Режим", "Сетка", "Шаги", "Замер 1", "Замер 2", "Замер 3"],
+              [3.7, 2.5, 1.4, 3.1, 3.1, 3.1],
+              [[label(r), f'{r["M"]} × {r["N"]}', r["steps"], r["t1"], r["t2"], r["t3"]]
+               for r in sorted(rows, key=lambda r: (r["M"], r["N"], config(r)))])
 
 
 def main():
@@ -463,6 +486,7 @@ def main():
         for para in analysis.read_text(encoding="utf-8").split("\n\n"):
             if para.strip():
                 doc.add_paragraph(" ".join(para.strip().splitlines()))
+    appendix(doc)
     doc.save("report.docx")
 
 
