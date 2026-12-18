@@ -1,0 +1,10 @@
+/poisson_seq
+/poisson_omp
+/poisson_mpi
+/poisson_hybrid
+/poisson_cuda
+/*.out
+/*.err
+/check*.txt
+__pycache__/
+.DS_Store
