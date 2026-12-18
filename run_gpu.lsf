@@ -20,7 +20,10 @@ nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv
 for p in 1 2; do
     run=(mpiexec -np "$p" --map-by core --bind-to core ./poisson_cuda)
     "${run[@]}" 80 80 1e-8 0 "check_80_80_cuda${p}.txt"
+    sleep 3
     "${run[@]}" 128 96 1e-8 0 "check_128_96_cuda${p}.txt"
+    sleep 3
     "${run[@]}" 16384 16384 1e-8 8
+    sleep 3
 done
 date
