@@ -36,5 +36,5 @@ run_cpu() {
 }
 run_cpu 80 80 0
 run_cpu 128 96 0
-run_cpu 16384 16384 24
+run_cpu 16384 16384 8
 date

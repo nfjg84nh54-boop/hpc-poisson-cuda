@@ -2,6 +2,7 @@
 #BSUB -J poisson_serial
 #BSUB -q short
 #BSUB -n 1
+#BSUB -R "affinity[core(1)]"
 #BSUB -W 00:08
 #BSUB -o serial.%J.out
 #BSUB -e serial.%J.err
@@ -11,5 +12,5 @@ export LC_ALL=C
 hostname
 date
 make poisson_seq
-./poisson_seq 16384 16384 1e-8 24
+./poisson_seq 16384 16384 1e-8 8
 date
