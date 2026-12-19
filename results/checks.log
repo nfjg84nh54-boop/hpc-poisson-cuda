@@ -1,0 +1,10 @@
+CHECK mode=omp M=80 N=80 ranks=1 threads=20 max_abs=2.3314683517128287e-15 nodes=6561
+CHECK mode=mpi M=80 N=80 ranks=20 threads=1 max_abs=2.2204460492503131e-15 nodes=6561
+CHECK mode=hybrid M=80 N=80 ranks=20 threads=8 max_abs=2.4424906541753444e-15 nodes=6561
+CHECK mode=cuda M=80 N=80 ranks=1 threads=1 max_abs=2.1094237467877974e-15 nodes=6561
+CHECK mode=cuda M=80 N=80 ranks=2 threads=1 max_abs=2.2204460492503131e-15 nodes=6561
+CHECK mode=omp M=128 N=96 ranks=1 threads=20 max_abs=2.8865798640254070e-15 nodes=12513
+CHECK mode=mpi M=128 N=96 ranks=20 threads=1 max_abs=2.7755575615628914e-15 nodes=12513
+CHECK mode=hybrid M=128 N=96 ranks=20 threads=8 max_abs=2.9976021664879227e-15 nodes=12513
+CHECK mode=cuda M=128 N=96 ranks=1 threads=1 max_abs=2.8865798640254070e-15 nodes=12513
+CHECK mode=cuda M=128 N=96 ranks=2 threads=1 max_abs=2.8865798640254070e-15 nodes=12513

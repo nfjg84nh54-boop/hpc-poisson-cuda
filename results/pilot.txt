@@ -1,0 +1,13 @@
+# LSF 1670706. Completed programs before the next mpiexec failed to obtain a CUDA context.
+# Diagnostic data, excluded from the final comparison.
+GPU rank=0 device=0 pci=0002:01:00.0 name=Tesla P100-SXM2-16GB cc=6.0 capacity=17071734784
+RESULT mode=cuda M=80 N=80 ranks=1 threads=1 px=1 py=1 steps=226 limit=0 delta=1e-08 diff=9.922121519851e-09 center=0.4645373235227301 total=0.206647478 init=0.153102053 coeff=0.000052417 start=0.000016332 stencil=0.003141988 update=0.003110204 direction=0.003061265 reduce=0.009644717 halo=0.000000000 collective=0.000577956 pack=0.000000000 h2d=0.000000000 d2h=0.006607115 finish=0.026260436 solve=0.027284989 bytes=373816 capacity=17071734784
+GPU rank=0 device=0 pci=0002:01:00.0 name=Tesla P100-SXM2-16GB cc=6.0 capacity=17071734784
+RESULT mode=cuda M=128 N=96 ranks=1 threads=1 px=1 py=1 steps=315 limit=0 delta=1e-08 diff=9.365633823192e-09 center=0.4638874541380453 total=0.220979059 init=0.142878976 coeff=0.000042032 start=0.000017878 stencil=0.004384881 update=0.004503515 direction=0.004284820 reduce=0.013419693 halo=0.000000000 collective=0.000792956 pack=0.000000000 h2d=0.000000000 d2h=0.009119468 finish=0.040039260 solve=0.038060823 bytes=713016 capacity=17071734784
+GPU rank=0 device=0 pci=0002:01:00.0 name=Tesla P100-SXM2-16GB cc=6.0 capacity=17071734784
+RESULT mode=cuda M=16384 N=16384 ranks=1 threads=1 px=1 py=1 steps=8 limit=8 delta=1e-08 diff=5.574686430430e-03 center=2.056157720791452e-07 total=1.464878052 init=0.183185084 coeff=0.613400552 start=0.022006024 stencil=0.185798241 update=0.326742845 direction=0.095762992 reduce=0.000689629 halo=0.000000000 collective=0.000056636 pack=0.000000000 h2d=0.000000000 d2h=0.000322277 finish=0.036890937 solve=1.244802032 bytes=15036317752 capacity=17071734784
+GPU rank=0 device=0 pci=0002:01:00.0 name=Tesla P100-SXM2-16GB cc=6.0 capacity=17071734784
+GPU rank=1 device=1 pci=0006:01:00.0 name=Tesla P100-SXM2-16GB cc=6.0 capacity=17071734784
+RESULT mode=cuda M=80 N=80 ranks=2 threads=1 px=1 py=2 steps=226 limit=0 delta=1e-08 diff=9.922121519851e-09 center=0.4645373235227302 total=0.384737251 init=0.305464827 coeff=0.000063580 start=0.000022907 stencil=0.003905194 update=0.003938731 direction=0.003902366 reduce=0.011990352 halo=0.003541542 collective=0.009735540 pack=0.007859990 h2d=0.003819793 d2h=0.011592817 finish=0.026623575 solve=0.052735541 bytes=194472 capacity=17071734784
+GPU rank=1 device=1 pci=0006:01:00.0 name=Tesla P100-SXM2-16GB cc=6.0 capacity=17071734784
+GPU rank=0 device=0 pci=0002:01:00.0 name=Tesla P100-SXM2-16GB cc=6.0 capacity=17071734784
