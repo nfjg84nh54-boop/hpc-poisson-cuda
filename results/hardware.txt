@@ -1,0 +1,17 @@
+# CPU job 1670687
+g++ (GCC) 4.8.5 20150623 (Red Hat 4.8.5-16)
+mpiexec (OpenRTE) 10.1.0
+Architecture:          ppc64le
+CPU(s):                160
+On-line CPU(s) list:   0-3,8-11,16-19,24-27,32-35,40-43,48-51,56-59,64-67,72-75,80-83,88-91,96-99,104-107,112-115,120-123,128-131,136-139,144-147,152-155
+Off-line CPU(s) list:  4-7,12-15,20-23,28-31,36-39,44-47,52-55,60-63,68-71,76-79,84-87,92-95,100-103,108-111,116-119,124-127,132-135,140-143,148-151,156-159
+Thread(s) per core:    4
+Core(s) per socket:    10
+Socket(s):             2
+NUMA node(s):          2
+Model name:            POWER8NVL (raw), altivec supported
+# GPU job 1670730
+Cuda compilation tools, release 10.2, V10.2.89
+name, memory.total [MiB], memory.free [MiB]
+Tesla P100-SXM2-16GB, 16280 MiB, 16270 MiB
+Tesla P100-SXM2-16GB, 16280 MiB, 16270 MiB
