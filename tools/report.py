@@ -272,7 +272,8 @@ def implementation(doc, checks, groups):
             "Последовательная программа служит эталоном. Для каждой пары файлов вычисляется "
             "максимум абсолютной разности во всех (M + 1)(N + 1) узлах, включая границу. "
             "Порог проверки равен 10⁻⁸. Порядок сложения в редукциях меняется, поэтому "
-            "возможны расхождения в последних разрядах.")
+            "возможны расхождения в последних разрядах. Разбиения 1 × 2 и 2 × 1 на двух GPU "
+            "проверяют обмены по обеим осям.")
         ordered = sorted(checks, key=lambda x: (x["M"], x["N"], config(x)))
         table(doc, ["Режим", "Сетка", "Узлов", "max |w − wпосл|"], [4, 3, 3, 4],
               [(label(r), f'{r["M"]} × {r["N"]}', r["nodes"], f'{r["max_abs"]:.4e}') for r in ordered])
@@ -313,14 +314,16 @@ def performance(doc, groups):
         return
     heading(doc, "14. Сравнение CPU и GPU")
     doc.add_paragraph(
-        "На одном узле IBM Polus для CPU предусмотрены 20 нитей OpenMP, 20 процессов MPI "
-        "либо 20 процессов с 8 нитями на каждом. Версия MPI + CUDA использует один или два "
-        "ускорителя Tesla P100. В столбце «Блоки» указано разбиение процессов по осям сетки.")
+        "Замеры на IBM Polus выполнены 18–19 декабря 2026 г. Каждый запуск занимал один узел. "
+        "На c4 выполнены последовательный расчёт большой сетки (LSF 1670729) и серия на "
+        "одной и двух Tesla P100 (1670730). На c3 проведены контрольные и параллельные расчёты "
+        "на POWER8 (1670687). Использованы GCC 4.8.5, Spectrum MPI и CUDA 10.2. "
+        "В столбце «Блоки» дано разбиение процессов по осям сетки.")
     doc.add_paragraph(
         "Время T охватывает работу программы от входа в main до завершения расчёта и "
         "освобождения ресурсов, включая инициализацию и завершение MPI. Интервал t охватывает "
-        "только расчёт коэффициентов и итерации. Для каждого режима выбран запуск с минимальным "
-        "T. Ускорение S = Tпосл / T и эффективность E = 100 S / p рассчитаны по полному времени. "
+        "только расчёт коэффициентов и итерации. В основной серии выполнено по одному полному "
+        "запуску в каждом режиме. Ускорение S = Tпосл / T и эффективность E = 100 S / p рассчитаны по T. "
         "Для сопоставления вычислительной части приведено также s = tпосл / t.")
     doc.add_paragraph(
         "База сравнения — последовательная версия исходного алгоритма без MPI и OpenMP на той "
@@ -427,17 +430,33 @@ def details(doc, groups):
         "Указаны максимумы фаз по процессам. Завершение включает освобождение памяти, сбор "
         "статистики и MPI_Finalize. Полное время измерено на процессе 0. Максимумы могут "
         "приходиться на разные процессы. В D→H входит также чтение результата в фазе завершения. Сумма столбцов может отличаться от T.")
+    def times(title, rows):
+        caption(doc, title + "   ·   вычисления")
+        table(doc, ["№  Режим", "T", "Иниц.", "Коэф.", "Старт", "Ap", "w, r, z", "p", "Ред."],
+              [3.2] + [1.73] * 8, [[name] + [time_s(float(r[k])) for k in PHASES[:8]] for name, r in rows])
+        caption(doc, title + "   ·   обмены и завершение")
+        keys = ("pack", "h2d", "d2h", "halo", "collective", "finish", "solve")
+        table(doc, ["№  Режим", "Упак.", "H→D", "D→H", "Слои", "Суммы", "Заверш.", "t"],
+              [3.2] + [1.9] * 7, [[name] + [time_s(float(r[k])) for k in keys] for name, r in rows])
+
     for key, runs in groups.items():
         rows = [(f"{i}  {label(r)}", r) for i, r in enumerate(sorted(runs, key=config), 1)]
         for offset in range(0, len(rows), 9):
-            chunk = rows[offset:offset+9]
-            caption(doc, description(key) + "   ·   вычисления")
-            table(doc, ["№  Режим", "T", "Иниц.", "Коэф.", "Старт", "Ap", "w, r, z", "p", "Ред."],
-                  [3.2] + [1.73] * 8, [[name] + [time_s(r[k]) for k in PHASES[:8]] for name, r in chunk])
-            caption(doc, description(key) + "   ·   обмены и завершение")
-            keys = ("pack", "h2d", "d2h", "halo", "collective", "finish", "solve")
-            table(doc, ["№  Режим", "Упак.", "H→D", "D→H", "Слои", "Суммы", "Заверш.", "t"],
-                  [3.2] + [1.9] * 7, [[name] + [time_s(r[k]) for k in keys] for name, r in chunk])
+            times(description(key), rows[offset:offset+9])
+    pilot = Path("results/pilot.txt")
+    if pilot.exists():
+        rows = []
+        for line in pilot.read_text().splitlines():
+            if line.startswith("RESULT "):
+                r = dict(pair.split("=", 1) for pair in line.split()[1:])
+                rows.append((f'{len(rows)+1}  {r["ranks"]} GPU', r))
+        if rows:
+            caption(doc, "Пробные расчёты до прерывания задания LSF 1670706")
+            doc.add_paragraph(
+                "Указаны четыре завершённых запуска в порядке выполнения. Строки 1 и 4 — "
+                "сетка 80 × 80, строка 2 — 128 × 96, строка 3 — 16 384 × 16 384 (8 шагов). "
+                "Эти данные в расчёт ускорений основной серии не входят.")
+            times("Пробная серия", rows)
 
 
 def previous_runs():
@@ -482,9 +501,11 @@ def main():
     details(doc, groups)
     analysis = Path("results/analysis.txt")
     if analysis.exists():
-        doc.add_heading("16. Анализ результатов" if groups else "15. Анализ результатов", level=1)
+        heading(doc, "16. Анализ результатов" if groups else "15. Анализ результатов")
         for para in analysis.read_text(encoding="utf-8").split("\n\n"):
-            if para.strip():
+            if para.startswith("## "):
+                caption(doc, para[3:].strip())
+            elif para.strip():
                 doc.add_paragraph(" ".join(para.strip().splitlines()))
     appendix(doc)
     doc.save("report.docx")
